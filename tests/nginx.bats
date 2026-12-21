@@ -56,7 +56,7 @@ PY
 }
 
 teardown_file() {
-    rm -f /tmp/hermes-reloading
+    rm -f /tmp/hermes-reloading /tmp/hermes-booting
     pkill -f /tmp/upstream.py || true
     pkill -x nginx || true
 }
@@ -75,6 +75,14 @@ route() {
     [ "$(route /health)" = '{"status": "reloading"}' ]
     [ "$(route /health/detailed)" = "gateway /health/detailed" ]
     rm -f /tmp/hermes-reloading
+    [ "$(route /health)" = "gateway /health" ]
+}
+
+@test "while the gateway boots, nginx answers /health itself, and only /health" {
+    : > /tmp/hermes-booting
+    [ "$(route /health)" = '{"status": "booting"}' ]
+    [ "$(route /health/detailed)" = "gateway /health/detailed" ]
+    rm -f /tmp/hermes-booting
     [ "$(route /health)" = "gateway /health" ]
 }
 

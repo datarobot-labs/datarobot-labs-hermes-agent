@@ -52,6 +52,17 @@ done
 # empty on every boot, same reasoning as the loop above.
 mkdir -p /tmp/nginx
 
+rm -f /tmp/hermes-booting
+: > /tmp/hermes-booting
+
+(
+    while true; do
+        nginx -c /opt/hermes-workload/nginx.conf \
+            || echo "[entrypoint] Warning: nginx exited; restarting in 2s" >&2
+        sleep 2
+    done
+) &
+
 # Cache/config/state dirs for the bundled toolchain (go, npm, gh, glab, helm,
 # kubectl, pulumi, uv). The Dockerfile points every relevant env var at
 # $TOOLS_HOME; the dirs themselves have to be made here because /tmp starts

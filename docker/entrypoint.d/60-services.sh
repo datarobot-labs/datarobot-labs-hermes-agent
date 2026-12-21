@@ -13,12 +13,12 @@
 # limitations under the License.
 
 # shellcheck shell=sh
-# Start the web UI and nginx restart loops and resolve the model and base URL through hermes config set.
+# Start the web UI restart loop and resolve the model and base URL through hermes config set.
 # Sourced by entrypoint.sh into its shell, so it shares the variables, functions and traps.
 
 cd "$HERMES_HOME"
 
-# hermes-webui and nginx (docker/nginx.conf) run backgrounded, same pattern
+# hermes-webui runs backgrounded (nginx does too, started in 10-seed.sh), same pattern
 # as the dr-sync push loop above -- the gateway below is what this script
 # waits on, since ITS exit is what should end/restart the container. A crash in
 # either background process costs the UI until the next boot, not the bot;
@@ -61,13 +61,19 @@ webui_resume() {
     rm -f "$webui_pause_flag"
 }
 
-(
-    while true; do
-        nginx -c /opt/hermes-workload/nginx.conf \
-            || echo "[entrypoint] Warning: nginx exited; restarting in 2s" >&2
-        sleep 2
+boot_ready_wait() {
+    boot_deadline=$(($(date +%s) + ${BOOT_READY_SECONDS:-120}))
+    while [ "$(date +%s)" -lt "$boot_deadline" ]; do
+        if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8643/health; then
+            rm -f /tmp/hermes-booting
+            return 0
+        fi
+        sleep 1
     done
-) &
+    echo "[entrypoint] Warning: the gateway was not answering ${BOOT_READY_SECONDS:-120}s after boot; the readiness probe reaches it again" >&2
+    rm -f /tmp/hermes-booting
+}
+boot_ready_wait &
 
 # Hermes' own ${VAR} substitution in config.yaml resolves correctly for a
 # fresh `hermes config get` read, but NOT for the long-running gateway's

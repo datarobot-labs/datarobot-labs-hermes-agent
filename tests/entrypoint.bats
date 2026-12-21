@@ -659,6 +659,7 @@ reload_gateway() {
 echo "hermes \$*" >> "\$STUB_LOG"
 [ "\$1 \$2" = "gateway run" ] || exit 0
 [ ! -e /tmp/hermes-reloading ] || echo "probe answered for the gateway" >> "\$STUB_LOG"
+[ ! -e /tmp/hermes-booting ] || echo "booting probe answered for the gateway" >> "\$STUB_LOG"
 : > "$WORK/gateway-up"
 trap 'rm -f "$WORK/gateway-up"; exit 0' TERM
 sleep 60 &
@@ -680,6 +681,27 @@ until_gone() {
         sleep 0.2
     done
     return 1
+}
+
+@test "from boot, the probe is answered for the gateway until it answers itself" {
+    handoff_setup aaaaaaaaaaaaaaaaaaaaaaaa
+    reload_gateway
+    printf 'aaaaaaaaaaaaaaaaaaaaaaaa running\nbbbbbbbbbbbbbbbbbbbbbbbb stopped\n' > "$WORK/protons.1"
+    boot_until '^gateway answered /health' BOOT_READY_SECONDS=30
+    until_gone /tmp/hermes-booting
+    grep -q '^booting probe answered for the gateway' "$WORK/calls.log"
+    ! grep -q 'was not answering' "$WORK/err" || false
+}
+
+@test "a gateway that never answers can't keep the probe answered past BOOT_READY_SECONDS" {
+    handoff_setup aaaaaaaaaaaaaaaaaaaaaaaa
+    reload_gateway
+    printf '#!/bin/sh\necho "curl $*" >> "$STUB_LOG"\ncase "$*" in *8643/health*) exit 7 ;; esac\necho 200\n' > "$WORK/bin/curl"
+    chmod +x "$WORK/bin/curl"
+    printf 'aaaaaaaaaaaaaaaaaaaaaaaa running\nbbbbbbbbbbbbbbbbbbbbbbbb stopped\n' > "$WORK/protons.1"
+    boot_until '^hermes gateway run' BOOT_READY_SECONDS=2
+    until_gone /tmp/hermes-booting
+    grep -q 'the gateway was not answering 2s after boot' "$WORK/err"
 }
 
 @test "while the gateway restarts for the reload, the probe is answered for it until it answers itself" {
