@@ -524,8 +524,17 @@ sits in front of it. `dr start` writes the manifest with
 `--health /health`, so `.datarobot.yaml`'s `readinessProbe` points at it
 (`path: /health, port: 8642`). A manifest written some other way may have no
 probe at all; add that block under the container to get one. The one
-exception is the few seconds a new pod's gateway restarts during a rollout,
-when nginx answers `/health` itself (see the rollout handoff above).
+exceptions are the first seconds of a boot and the few seconds a new pod's
+gateway restarts during a rollout, when nginx answers `/health` itself (see
+the rollout handoff above).
+
+The entrypoint starts nginx before anything else and has it answer
+`{"status": "booting"}` until the gateway answers `/health`, or
+`BOOT_READY_SECONDS` (120) after the web UI and gateway start, whatever
+holds it up. The platform reports a workload `errored` when a container is
+still not ready 30 seconds after it starts, and the gateway takes longer than
+that to listen, because the state store downloads first. A gateway that never
+starts therefore fails the probe `BOOT_READY_SECONDS` later, not at once.
 
 It's deliberately **not** routed to hermes-webui (see `docker/nginx.conf`):
 the WebUI answering its own health would prove nothing about whether the
