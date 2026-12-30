@@ -15,7 +15,7 @@
 # Tools image for `tests/run.sh`. Debian trixie is the OS of the Hermes base
 # image, so GNU coreutils and dash behave as they do in the workload. Every
 # download is pinned by version and checked against a sha256.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
